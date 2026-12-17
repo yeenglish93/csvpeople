@@ -7,7 +7,7 @@
   <style>
     :root {
       --bg-dark: #050b18;
-      --bg-panel: rgba(9, 20, 42, 0.82);
+      --bg-panel: rgba(9, 20, 42, 0.85);
       --border-glow: rgba(0, 240, 255, 0.35);
       --cyan: #00f0ff;
       --blue: #3b82f6;
@@ -44,7 +44,7 @@
 
     .header {
       border: 1px solid var(--border-glow);
-      background: linear-gradient(135deg, rgba(10, 25, 52, 0.9), rgba(16, 15, 42, 0.85));
+      background: linear-gradient(135deg, rgba(10, 25, 52, 0.92), rgba(16, 15, 42, 0.88));
       border-radius: 16px;
       padding: 22px 26px;
       margin-bottom: 22px;
@@ -141,11 +141,13 @@
     }
 
     .dropzone {
-      border: 1.5px dashed rgba(0, 240, 255, 0.45);
+      position: relative;
+      display: block;
+      border: 1.5px dashed rgba(0, 240, 255, 0.5);
       border-radius: 12px;
       padding: 18px;
       text-align: center;
-      background: rgba(0, 240, 255, 0.04);
+      background: rgba(0, 240, 255, 0.05);
       transition: all 0.25s ease;
       cursor: pointer;
       margin-bottom: 16px;
@@ -154,8 +156,8 @@
     .dropzone:hover,
     .dropzone.dragover {
       border-color: var(--cyan);
-      background: rgba(0, 240, 255, 0.12);
-      box-shadow: 0 0 20px rgba(0, 240, 255, 0.18);
+      background: rgba(0, 240, 255, 0.14);
+      box-shadow: 0 0 20px rgba(0, 240, 255, 0.2);
     }
 
     .dropzone p {
@@ -168,6 +170,15 @@
       font-size: 12px;
       color: var(--text-muted);
       margin-top: 6px;
+    }
+
+    .file-input-overlay {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      opacity: 0;
+      cursor: pointer;
     }
 
     .btn-row {
@@ -203,7 +214,7 @@
     }
 
     .kpi {
-      background: rgba(15, 32, 64, 0.7);
+      background: rgba(15, 32, 64, 0.75);
       border: 1px solid rgba(0, 240, 255, 0.2);
       border-radius: 10px;
       padding: 12px;
@@ -251,13 +262,15 @@
       color: #9ae6ff;
       white-space: pre-wrap;
       line-height: 1.5;
+      min-height: 110px;
     }
 
     svg#barChart {
       width: 100%;
-      height: auto;
+      height: 360px;
+      min-height: 320px;
       display: block;
-      background: rgba(3, 9, 22, 0.65);
+      background: rgba(3, 9, 22, 0.72);
       border-radius: 12px;
       border: 1px solid rgba(0, 240, 255, 0.16);
     }
@@ -279,7 +292,7 @@
       <div>
         <div class="badge"><span class="pulse-dot"></span>CYBER-DATA HUD // 08-02</div>
         <h1>DMT 系級人數視覺化系統（SVG + CSV）</h1>
-        <p class="subtitle">資料與畫面分離（Data-UI Separation）｜支援上傳或自動讀取 <code>08-02.csv</code></p>
+        <p class="subtitle">資料與畫面分離（Data-UI Separation）｜支援上傳或讀取 <code>08-02.csv</code></p>
       </div>
       <div id="statusBadge" class="status-pill">READY // 內建預設資料</div>
     </header>
@@ -291,7 +304,7 @@
           <span id="totalCaption" style="font-size: 13px; color: var(--text-muted);">總人數：40 人</span>
         </div>
 
-        <svg id="barChart" viewBox="0 0 640 380" role="img" aria-label="DMT 四個年級人數 SVG 長條圖">
+        <svg id="barChart" viewBox="0 0 640 380" preserveAspectRatio="xMidYMid meet" role="img" aria-label="DMT 四個年級人數 SVG 長條圖">
           <defs>
             <linearGradient id="barGrad0" x1="0" y1="0" x2="0" y2="1">
               <stop offset="0%" stop-color="#00f0ff" />
@@ -310,7 +323,7 @@
               <stop offset="100%" stop-color="#0284c7" />
             </linearGradient>
             <filter id="neonGlow" x="-20%" y="-20%" width="140%" height="140%">
-              <feGaussianBlur stdDeviation="4" result="blur" />
+              <feGaussianBlur stdDeviation="3.5" result="blur" />
               <feMerge>
                 <feMergeNode in="blur" />
                 <feMergeNode in="SourceGraphic" />
@@ -335,7 +348,7 @@
         <label id="dropzone" class="dropzone" for="csvInput">
           <p>點擊選擇或拖曳 <strong>08-02.csv</strong> 檔案至此</p>
           <span>支援 UTF-8 / UTF-8 BOM（Excel 儲存之 CSV）</span>
-          <input id="csvInput" type="file" accept=".csv,text/csv" hidden />
+          <input id="csvInput" class="file-input-overlay" type="file" accept=".csv,text/csv" />
         </label>
 
         <div class="btn-row">
@@ -388,15 +401,13 @@
     let currentRawCsv = DEFAULT_CSV;
 
     function parseCSV(text) {
-      const cleaned = text.replace(/^﻿/, "").trim();
+      const cleaned = String(text || "").replace(/^\uFEFF/, "").trim();
       if (!cleaned) return [];
 
-      const lines = cleaned.split(/
-?
-/).map(line => line.trim()).filter(Boolean);
+      const lines = cleaned.split(/\r?\n/).map(line => line.trim()).filter(Boolean);
       if (lines.length === 0) return [];
 
-      const delimiter = lines[0].includes(",") ? "," : "	";
+      const delimiter = lines[0].includes(",") ? "," : (lines[0].includes(";") ? ";" : "\t");
       const rows = [];
 
       lines.forEach((line, idx) => {
@@ -406,7 +417,6 @@
         const label = parts[0];
         const count = Number(parts[1]);
 
-        // Skip header row if first row is non-numeric count
         if (idx === 0 && (Number.isNaN(count) || label === "年級" || label.toLowerCase() === "grade")) {
           return;
         }
@@ -421,12 +431,13 @@
 
     function renderAll(rows, rawText, sourceLabel) {
       if (!rows || rows.length === 0) {
-        alert("CSV 格式無法解析或沒有有效數據，請確認欄位為：年級,人數");
+        document.getElementById("hoverInfo").innerHTML =
+          `<span style="color:#fca5a5;">CSV 格式無法解析或沒有有效數據，請確認欄位為：年級,人數</span>`;
         return;
       }
 
       currentRows = rows;
-      currentRawCsv = rawText.replace(/^﻿/, "").trim();
+      currentRawCsv = String(rawText || "").replace(/^\uFEFF/, "").trim();
 
       document.getElementById("statusBadge").textContent = sourceLabel;
       document.getElementById("csvRawPreview").textContent = currentRawCsv;
@@ -440,7 +451,6 @@
       document.getElementById("kpiMax").textContent = maxVal;
       document.getElementById("totalCaption").textContent = `總人數：${total} 人`;
 
-      // Update table
       const tbody = document.getElementById("dataTableBody");
       tbody.innerHTML = "";
       currentRows.forEach(r => {
@@ -450,7 +460,6 @@
         tbody.appendChild(tr);
       });
 
-      // Render SVG Bar Chart
       renderSvgChart(currentRows, total);
     }
 
@@ -466,7 +475,7 @@
 
       const width = 640;
       const height = 380;
-      const margin = { top: 38, right: 28, bottom: 58, left: 62 };
+      const margin = { top: 42, right: 28, bottom: 58, left: 62 };
       const plotW = width - margin.left - margin.right;
       const plotH = height - margin.top - margin.bottom;
 
@@ -474,7 +483,6 @@
       const step = rawMax <= 10 ? 2 : Math.ceil(rawMax / 5);
       const yMax = Math.ceil(rawMax / step) * step;
 
-      // Grid lines & Y ticks
       for (let v = 0; v <= yMax; v += step) {
         const y = margin.top + plotH - (v / yMax) * plotH;
 
@@ -483,7 +491,7 @@
         line.setAttribute("x2", width - margin.right);
         line.setAttribute("y1", y);
         line.setAttribute("y2", y);
-        line.setAttribute("stroke", v === 0 ? "rgba(0, 240, 255, 0.45)" : "rgba(0, 240, 255, 0.12)");
+        line.setAttribute("stroke", v === 0 ? "rgba(0, 240, 255, 0.5)" : "rgba(0, 240, 255, 0.14)");
         line.setAttribute("stroke-width", v === 0 ? "1.5" : "1");
         if (v > 0) line.setAttribute("stroke-dasharray", "4 4");
         gridGroup.appendChild(line);
@@ -492,13 +500,12 @@
         yLabel.setAttribute("x", margin.left - 12);
         yLabel.setAttribute("y", y + 4);
         yLabel.setAttribute("text-anchor", "end");
-        yLabel.setAttribute("fill", "#7da3c4");
+        yLabel.setAttribute("fill", "#93c5fd");
         yLabel.setAttribute("font-size", "12");
         yLabel.textContent = v;
         axesGroup.appendChild(yLabel);
       }
 
-      // Y-axis title
       const yTitle = document.createElementNS(svgNS, "text");
       yTitle.setAttribute("x", 18);
       yTitle.setAttribute("y", margin.top + plotH / 2);
@@ -509,7 +516,6 @@
       yTitle.textContent = "人數（人）";
       axesGroup.appendChild(yTitle);
 
-      // Bars & X labels
       const slotW = plotW / rows.length;
       const barW = Math.min(76, slotW * 0.52);
 
@@ -541,7 +547,6 @@
 
         barsGroup.appendChild(rect);
 
-        // Count text above bar
         const valText = document.createElementNS(svgNS, "text");
         valText.setAttribute("x", x + barW / 2);
         valText.setAttribute("y", y - 10);
@@ -552,7 +557,6 @@
         valText.textContent = `${row.count}`;
         axesGroup.appendChild(valText);
 
-        // Grade label below bar
         const xText = document.createElementNS(svgNS, "text");
         xText.setAttribute("x", x + barW / 2);
         xText.setAttribute("y", margin.top + plotH + 26);
@@ -565,7 +569,6 @@
       });
     }
 
-    // File input & drag-and-drop handlers
     const csvInput = document.getElementById("csvInput");
     const dropzone = document.getElementById("dropzone");
 
@@ -581,24 +584,32 @@
     }
 
     csvInput.addEventListener("change", (e) => {
-      if (e.target.files.length > 0) {
+      if (e.target.files && e.target.files.length > 0) {
         handleFile(e.target.files[0]);
       }
     });
 
-    dropzone.addEventListener("dragover", (e) => {
-      e.preventDefault();
-      dropzone.classList.add("dragover");
+    ["dragenter", "dragover"].forEach(evtName => {
+      dropzone.addEventListener(evtName, (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        dropzone.classList.add("dragover");
+      });
     });
 
-    dropzone.addEventListener("dragleave", () => {
-      dropzone.classList.remove("dragover");
+    ["dragleave", "dragend"].forEach(evtName => {
+      dropzone.addEventListener(evtName, (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        dropzone.classList.remove("dragover");
+      });
     });
 
     dropzone.addEventListener("drop", (e) => {
       e.preventDefault();
+      e.stopPropagation();
       dropzone.classList.remove("dragover");
-      if (e.dataTransfer.files.length > 0) {
+      if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length > 0) {
         handleFile(e.dataTransfer.files[0]);
       }
     });
@@ -620,7 +631,6 @@
       renderAll(parseCSV(DEFAULT_CSV), DEFAULT_CSV, "RESET // 預設 DMT 數據");
     });
 
-    // Initial render + attempt automatic fetch if served via local/web server
     renderAll(parseCSV(DEFAULT_CSV), DEFAULT_CSV, "READY // DMT 預設數據");
     if (window.location.protocol !== "file:") {
       tryFetchLocalCsv();
